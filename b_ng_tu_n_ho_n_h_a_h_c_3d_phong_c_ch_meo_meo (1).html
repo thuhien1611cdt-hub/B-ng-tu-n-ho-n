@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bảng Tuần Hoàn Hóa Học 3D - Meo Meo Edition (GDPT 2018)</title>
+    
+    <!-- Google Fonts: Nunito & Quicksand cho nét chữ tròn trịa đáng yêu -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js, CSS3DRenderer & TWEEN.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/renderers/CSS3DRenderer.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+
+    <style>
+        :root {
+            --bg-cream: #FFF8F5;
+            --pink-soft: #FFE4EC;
+            --pink-accent: #FF759F;
+            --purple-soft: #F3E8FF;
+            --text-dark: #4A354F;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background: radial-gradient(circle at 20% 20%, #FFF0F5 0%, #FFF8F5 45%, #F4EEFF 100%);
+            color: var(--text-dark);
+            touch-action: none; /* Ngăn cuộn trang mặc định để điều khiển 3D mượt mà */
+        }
+
+        /* Họa tiết dấu chân mèo nền mờ */
+        .paw-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0.25;
+            background-image: radial-gradient(#FFB6C1 2px, transparent 2px), radial-gradient(#D8B4FE 2px, transparent 2px);
+            background-size: 48px 48px;
+            background-position: 0 0, 24px 24px;
+            z-index: 0;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Thiết kế Thẻ Nguyên Tố 3D Phong Cách Meo Meo */
+        .element-card {
+            width: 138px;
+            height: 168px;
+            border-radius: 22px;
+            padding: 8px 10px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 10px 25px rgba(120, 75, 110, 0.16), inset 0 2px 6px rgba(255, 255, 255, 0.85);
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            cursor: pointer;
+            pointer-events: auto;
+            backdrop-filter: blur(4px);
+        }
+
+        .element-card:hover {
+            border-color: #FF5C8D;
+            box-shadow: 0 0 28px rgba(255, 117, 159, 0.65), inset 0 2px 8px rgba(255, 255, 255, 0.95);
+        }
+
+        /* Đôi tai mèo xinh xắn trên đỉnh mỗi thẻ */
+        .cat-ear-left, .cat-ear-right {
+            position: absolute;
+            top: -11px;
+            width: 22px;
+            height: 20px;
+            background: inherit;
+            border-top: 3px solid rgba(255, 255, 255, 0.9);
+            border-left: 3px solid rgba(255, 255, 255, 0.9);
+            border-radius: 6px 2px 0 0;
+            z-index: -1;
+        }
+
+        .cat-ear-left {
+            left: 14px;
+            transform: rotate(15deg) skewX(15deg);
+        }
+
+        .cat-ear-right {
+            right: 14px;
+            transform: rotate(75deg) skewX(15deg);
+        }
+
+        /* Tai trong màu hồng */
+        .cat-ear-left::after, .cat-ear-right::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            background: rgba(255, 143, 177, 0.55);
+            border-radius: 4px 1px 0 0;
+        }
+
+        /* Dấu chân mèo chìm góc dưới */
+        .card-paw-watermark {
+            position: absolute;
+            bottom: 6px;
+            right: 8px;
+            opacity: 0.18;
+            pointer-events: none;
+        }
+
+        /* Màu sắc phân loại nhóm nguyên tố (Pastel Meo Meo rõ nét) */
+        .cat-alkali { background: linear-gradient(145deg, #FFD1DC, #FFB3C6); color: #5C1D32; }          /* Kim loại kiềm */
+        .cat-alkaline { background: linear-gradient(145deg, #FFE5B4, #FFCC80); color: #5C3A12; }        /* Kim loại kiềm thổ */
+        .cat-transition { background: linear-gradient(145deg, #FFF5BA, #FFE680); color: #544611; }      /* Kim loại chuyển tiếp */
+        .cat-post-transition { background: linear-gradient(145deg, #D0F4DE, #A3E4C1); color: #164A32; } /* Kim loại yếu */
+        .cat-metalloid { background: linear-gradient(145deg, #C7F2F4, #99E2E6); color: #13464A; }       /* Á kim */
+        .cat-nonmetal { background: linear-gradient(145deg, #D6E6FF, #ADCFFF); color: #1A3666; }        /* Phi kim */
+        .cat-halogen { background: linear-gradient(145deg, #E7D6FF, #D0B3FF); color: #3B1A66; }         /* Halogen */
+        .cat-noble { background: linear-gradient(145deg, #FFD6F6, #FFAEEB); color: #5E1750; }           /* Khí hiếm */
+        .cat-lanthanide { background: linear-gradient(145deg, #FFE0CC, #FFC299); color: #5E2C12; }      /* Họ Lantan */
+        .cat-actinide { background: linear-gradient(145deg, #F8D7DA, #F1AEB5); color: #5E1922; }        /* Họ Actini */
+
+        /* Custom Scrollbar cho Modal & Legend */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 228, 236, 0.4);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FF9EBB;
+            border-radius: 10px;
+        }
+
+        /* Hiệu ứng nút bấm nảy dễ thương */
+        .btn-meow {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .btn-meow:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+        .btn-meow:active {
+            transform: translateY(1px) scale(0.96);
+        }
+
+        /* Tai mèo trên khung Modal */
+        .modal-cat-ears {
+            position: relative;
+        }
+        .modal-cat-ears::before, .modal-cat-ears::after {
+            content: '';
+            position: absolute;
+            top: -18px;
+            width: 44px;
+            height: 36px;
+            background: #FFF9FB;
+            border-top: 4px solid #FFB3C6;
+            border-left: 4px solid #FFB3C6;
+            border-radius: 14px 4px 0 0;
+            z-index: -1;
+        }
+        .modal-cat-ears::before {
+            left: 32px;
+            transform: rotate(16deg) skewX(14deg);
+        }
+        .modal-cat-ears::after {
+            right: 32px;
+            transform: rotate(74deg) skewX(14deg);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Họa tiết nền mờ -->
+    <div class="paw-bg"></div>
+
+    <!-- Không gian 3D chính -->
+    <div id="canvas-container"></div>
+
+    <!-- THANH TIÊU ĐỀ & CHỌN CHẾ ĐỘ 3D (TOP BAR) -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none flex flex-col lg:flex-row items-center justify-between gap-2">
+        <!-- Logo & Tiêu đề -->
+        <div class="pointer-events-auto bg-white/90 backdrop-blur-md border-2 border-pink-200 rounded-3xl px-4 py-2 shadow-lg flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-400 to-purple-300 flex items-center justify-center text-white shadow-inner shrink-0">
+                <!-- Icon Mặt Mèo SVG -->
+                <svg class="w-7 h-7" viewBox="0 0 64 64" fill="currentColor">
+                    <path d="M12 10 L22 22 C25 20 28 20 32 20 C36 20 39 20 42 22 L52 10 L54 30 C56 34 56 39 54 44 C50 52 41 56 32 56 C23 56 14 52 10 44 C8 39 8 34 10 30 Z"/>
+                    <circle cx="24" cy="36" r="3" fill="#4A354F"/>
+                    <circle cx="40" cy="36" r="3" fill="#4A354F"/>
+                    <path d="M30 41 L34 41 L32 44 Z" fill="#FF5C8D"/>
+                    <path d="M27 46 Q32 50 37 46" stroke="#4A354F" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-lg font-black text-pink-600 leading-tight tracking-tight">
+                    Bảng Tuần Hoàn Hóa Học 3D <span class="text-purple-500">Meo Meo</span>
+                </h1>
+                <p class="text-[11px] sm:text-xs font-bold text-gray-500">
+                    Chuẩn Hóa học 10 (GDPT 2018) • 118 Nguyên Tố
+                </p>
+            </div>
+        </div>
+
+        <!-- Cụm nút chuyển đổi 3 chế độ hiển thị + Âm thanh + Tìm kiếm -->
+        <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-white/90 backdrop-blur-md border-2 border-pink-200 rounded-3xl p-1.5 shadow-lg">
+            <button id="btn-grid" onclick="switchLayout('grid')" class="btn-meow mode-btn active px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-pink-500 to-rose-400 text-white shadow-md flex items-center gap-1.5">
+                <span>🐾</span> Bảng Lưới Phẳng
+            </button>
+            <button id="btn-helix" onclick="switchLayout('helix')" class="btn-meow mode-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-xs sm:text-sm font-extrabold bg-pink-50 text-pink-600 hover:bg-pink-100 flex items-center gap-1.5">
+                <span>🧬</span> Xoắn Ốc Helix
+            </button>
+            <button id="btn-sphere" onclick="switchLayout('sphere')" class="btn-meow mode-btn px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl text-xs sm:text-sm font-extrabold bg-pink-50 text-pink-600 hover:bg-pink-100 flex items-center gap-1.5">
+                <span>🔮</span> Quả Cầu 3D
+            </button>
+
+            <!-- Ô tìm kiếm nhanh nguyên tố -->
+            <div class="relative hidden md:block ml-1">
+                <input type="text" id="search-input" placeholder="Tìm Z, kí hiệu, tên..." 
+                    class="w-36 lg:w-44 pl-3 pr-7 py-1.5 rounded-2xl text-xs font-bold bg-purple-50 border border-purple-200 focus:outline-none focus:border-pink-400 text-gray-700"
+                    onkeyup="handleSearch(event)">
+                <span class="absolute right-2.5 top-1.5 text-xs">🔍</span>
+            </div>
+
+            <!-- Nút bật/tắt âm thanh Meo Meo -->
+            <button id="btn-sound" onclick="toggleSound()" title="Bật/Tắt âm thanh Meo Meo"
+                class="btn-meow w-9 h-9 rounded-2xl bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center text-base shadow-sm">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- CHÚ THÍCH PHÂN LOẠI NGUYÊN TỐ (LEGEND) GÓC TRÁI DƯỚI -->
+    <aside class="fixed bottom-3 left-3 z-20 pointer-events-none max-w-[calc(100vw-160px)] sm:max-w-md">
+        <div class="pointer-events-auto bg-white/90 backdrop-blur-md border-2 border-pink-200 rounded-3xl p-2.5 sm:p-3 shadow-lg">
+            <div class="flex items-center justify-between mb-1.5 cursor-pointer" onclick="toggleLegend()">
+                <span class="text-xs font-black text-pink-600 flex items-center gap-1">
+                    <span>🐱</span> Phân loại nguyên tố (Hóa 10)
+                </span>
+                <span id="legend-toggle-icon" class="text-xs font-bold text-gray-400 px-1.5 py-0.5 bg-pink-50 rounded-lg">Thu gọn ▼</span>
+            </div>
+            <div id="legend-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px] sm:text-[11px] font-bold">
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-alkali border border-white"><span class="w-2 h-2 rounded-full bg-rose-600"></span>Kim loại kiềm</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-alkaline border border-white"><span class="w-2 h-2 rounded-full bg-amber-600"></span>Kiềm thổ</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-transition border border-white"><span class="w-2 h-2 rounded-full bg-yellow-600"></span>KL chuyển tiếp</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-post-transition border border-white"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>Kim loại yếu</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-metalloid border border-white"><span class="w-2 h-2 rounded-full bg-teal-600"></span>Á kim</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-nonmetal border border-white"><span class="w-2 h-2 rounded-full bg-blue-600"></span>Phi kim</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-halogen border border-white"><span class="w-2 h-2 rounded-full bg-purple-600"></span>Halogen</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-noble border border-white"><span class="w-2 h-2 rounded-full bg-fuchsia-600"></span>Khí hiếm</div>
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl cat-lanthanide border border-white"><span class="w-2 h-2 rounded-full bg-orange-600"></span>Họ Lantan/Actini</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- CỤM NÚT ĐIỀU KHIỂN CẢM ỨNG & TRÌNH CHIẾU GÓC PHẢI DƯỚI -->
+    <div class="fixed bottom-3 right-3 z-20 flex flex-col items-end gap-2 pointer-events-none">
+        <!-- Gợi ý thao tác nhanh -->
+        <div class="hidden sm:block bg-white/80 backdrop-blur-sm border border-pink-200 rounded-2xl px-3 py-1 text-[11px] font-bold text-gray-600 shadow-sm">
+            🖱️ Kéo/Vuốt để xoay 360° • 🤏 Chụm/Cuộn để Zoom • 👆 Chạm thẻ để xem chi tiết
+        </div>
+
+        <div class="pointer-events-auto flex flex-col gap-2 bg-white/90 backdrop-blur-md border-2 border-pink-200 rounded-3xl p-2 shadow-xl">
+            <!-- Nút Phóng to (+) -->
+            <button onclick="zoomCamera(1)" title="Phóng to (+)"
+                class="btn-meow w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-b from-pink-400 to-pink-500 text-white font-black text-2xl shadow-md flex items-center justify-center border-2 border-white">
+                +
+            </button>
+            
+            <!-- Nút Thu nhỏ (-) -->
+            <button onclick="zoomCamera(-1)" title="Thu nhỏ (-)"
+                class="btn-meow w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-b from-purple-400 to-purple-500 text-white font-black text-2xl shadow-md flex items-center justify-center border-2 border-white">
+                −
+            </button>
+
+            <!-- Nút Tự động xoay 360° (Auto-Rotate) -->
+            <button id="btn-autorotate" onclick="toggleAutoRotate()" title="Bật/Tắt Tự động xoay 360°"
+                class="btn-meow w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-amber-100 text-amber-700 font-extrabold text-xs shadow-md flex flex-col items-center justify-center border-2 border-amber-300">
+                <span id="autorotate-icon" class="text-base leading-none">▶</span>
+                <span class="text-[9px] mt-0.5">Xoay</span>
+            </button>
+
+            <!-- Nút Đặt lại góc nhìn (Reset View) -->
+            <button onclick="resetView()" title="Đặt lại góc nhìn ban đầu"
+                class="btn-meow w-12 h-12 sm:w-13 sm:h-13 rounded-2xl bg-teal-100 text-teal-700 font-extrabold text-xs shadow-md flex flex-col items-center justify-center border-2 border-teal-300">
+                <span class="text-base leading-none">🐾</span>
+                <span class="text-[9px] mt-0.5">Gốc</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- HỘP THOẠI CHI TIẾT NGUYÊN TỐ & MÔ HÌNH LỚP ELECTRON (MODAL) -->
+    <div id="element-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-purple-950/40 backdrop-blur-sm transition-opacity">
+        <div class="modal-cat-ears relative w-full max-w-3xl bg-[#FFF9FB] border-4 border-pink-300 rounded-[32px] shadow-2xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto">
+            
+            <!-- Nút đóng Modal hình dấu chân mèo -->
+            <button onclick="closeModal()" class="btn-meow absolute top-3 right-3 sm:top-4 sm:right-4 w-11 h-11 rounded-2xl bg-rose-100 hover:bg-rose-200 text-rose-600 border-2 border-rose-300 flex items-center justify-center font-black text-lg shadow-sm" title="Đóng">
+                ✕
+            </button>
+
+            <!-- Tiêu đề nguyên tố -->
+            <div class="flex flex-wrap items-center gap-3 sm:gap-4 mb-4 pr-12">
+                <div id="modal-symbol-box" class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex flex-col items-center justify-center border-4 border-white shadow-lg shrink-0">
+                    <span id="modal-z-badge" class="text-xs font-black opacity-80">1</span>
+                    <span id="modal-symbol" class="text-2xl sm:text-3xl font-black leading-none">H</span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 id="modal-name-vi" class="text-xl sm:text-2xl font-black text-gray-800">Hydrogen</h2>
+                        <span id="modal-name-en" class="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-700 text-xs font-extrabold">IUPAC: Hydrogen</span>
+                    </div>
+                    <p id="modal-category-badge" class="inline-block mt-1 px-3 py-0.5 rounded-xl text-xs font-extrabold bg-pink-100 text-pink-700">
+                        Phi kim
+                    </p>
+                </div>
+            </div>
+
+            <!-- Nội dung chính chia 2 cột: Thông số Hóa học 10 & Mô hình nguyên tử 2D chuyển động -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                
+                <!-- Cột trái: Mô hình quỹ đạo lớp electron 2D chuyển động -->
+                <div class="md:col-span-5 flex flex-col items-center justify-center bg-gradient-to-b from-indigo-950 via-purple-950 to-slate-900 rounded-3xl p-3 border-4 border-pink-200 shadow-inner relative">
+                    <span class="absolute top-2.5 left-3 text-[11px] font-extrabold text-pink-200 flex items-center gap-1">
+                        <span>✨</span> Mô hình lớp vỏ Electron
+                    </span>
+                    <canvas id="bohr-canvas" class="w-full max-w-[240px] aspect-square mt-3"></canvas>
+                    <div class="mt-1 text-center">
+                        <span id="modal-shells-summary" class="text-xs font-bold text-amber-200 bg-white/10 px-3 py-1 rounded-full">
+                            Lớp K: 1e
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Bảng thông số chuẩn Hóa học 10 (GDPT 2018) -->
+                <div class="md:col-span-7 flex flex-col gap-2.5">
+                    
+                    <!-- Grid thông số cơ bản -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div class="bg-white rounded-2xl p-2.5 border-2 border-pink-100 text-center shadow-sm">
+                            <div class="text-[11px] font-bold text-gray-400">Số hiệu (Z)</div>
+                            <div id="modal-z" class="text-lg font-black text-pink-600">1</div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-2.5 border-2 border-pink-100 text-center shadow-sm">
+                            <div class="text-[11px] font-bold text-gray-400">Nguyên tử khối</div>
+                            <div id="modal-mass" class="text-lg font-black text-purple-600">1,008</div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-2.5 border-2 border-pink-100 text-center shadow-sm">
+                            <div class="text-[11px] font-bold text-gray-400">Chu kì</div>
+                            <div id="modal-period" class="text-lg font-black text-amber-600">1</div>
+                        </div>
+                        <div class="bg-white rounded-2xl p-2.5 border-2 border-pink-100 text-center shadow-sm">
+                            <div class="text-[11px] font-bold text-gray-400">Nhóm</div>
+                            <div id="modal-group" class="text-lg font-black text-teal-600">IA</div>
+                        </div>
+                    </div>
+
+                    <!-- Cấu hình electron đầy đủ -->
+                    <div class="bg-white rounded-2xl p-3 border-2 border-purple-100 shadow-sm">
+                        <div class="text-xs font-extrabold text-purple-600 mb-1 flex items-center gap-1">
+                            <span>🐾</span> Cấu hình electron nguyên tử:
+                        </div>
+                        <div id="modal-config" class="text-base sm:text-lg font-black text-gray-800 tracking-wide bg-purple-50/70 px-3 py-1.5 rounded-xl border border-purple-100">
+                            1s¹
+                        </div>
+                    </div>
+
+                    <!-- Phân bố electron trên các lớp K, L, M, N, O, P, Q -->
+                    <div class="bg-white rounded-2xl p-3 border-2 border-pink-100 shadow-sm">
+                        <div class="text-xs font-extrabold text-pink-600 mb-1.5 flex items-center gap-1">
+                            <span>🐱</span> Số electron trên từng lớp (K → Q):
+                        </div>
+                        <div id="modal-shell-boxes" class="flex flex-wrap gap-1.5">
+                            <!-- Render động bằng JS -->
+                        </div>
+                    </div>
+
+                    <!-- Số electron lớp ngoài cùng & Electron hóa trị -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-amber-50/80 rounded-2xl p-2.5 border-2 border-amber-200">
+                            <div class="text-[11px] font-extrabold text-amber-700">Electron lớp ngoài cùng</div>
+                            <div id="modal-outer-e" class="text-base font-black text-amber-900 mt-0.5">1 electron</div>
+                        </div>
+                        <div class="bg-teal-50/80 rounded-2xl p-2.5 border-2 border-teal-200">
+                            <div class="text-[11px] font-extrabold text-teal-700">Electron hóa trị</div>
+                            <div id="modal-valence-e" class="text-base font-black text-teal-900 mt-0.5">1 electron</div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo Toast nhẹ nhàng (thay thế hoàn toàn alert) -->
+    <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
+        <div id="toast-text" class="bg-pink-600 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-full shadow-lg border-2 border-white">
+            Meo meo!
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. HỆ THỐNG ÂM THANH "MEO MEO" TỔNG HỢP BẰNG WEB AUDIO API (KHÔNG CẦN FILE NGOÀI)
+         * ============================================================================
+         */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Tạo tiếng "Meo~" dễ thương bằng bộ dao động tần số trượt (Pitch Glide)
+        function playMeowSound(type = 'meow') {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const filter = audioCtx.createBiquadFilter();
+
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1100, now);
+                filter.Q.setValueAtTime(2.5, now);
+
+                osc.type = 'triangle';
+
+                if (type === 'meow') {
+                    // Âm thanh "Meo~" khi mở thẻ nguyên tố
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(840, now + 0.14);
+                    osc.frequency.exponentialRampToValueAtTime(460, now + 0.38);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.18, now + 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+                    osc.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                } else {
+                    // Âm thanh "Purr / Ting" nhẹ nhàng khi bấm nút chuyển chế độ
+                    osc.frequency.setValueAtTime(780, now);
+                    osc.frequency.exponentialRampToValueAtTime(1040, now + 0.1);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.linearRampToValueAtTime(0.1, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                }
+            } catch (e) {
+                // Bỏ qua nếu trình duyệt chặn autoplay audio trước tương tác
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('btn-sound');
+            btn.textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) {
+                playMeowSound('meow');
+                showToast('Đã bật âm thanh Meo Meo! 🐱');
+            } else {
+                showToast('Đã tắt âm thanh 🔕');
+            }
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const text = document.getElementById('toast-text');
+            text.textContent = msg;
+            box.classList.remove('opacity-0');
+            box.classList.add('opacity-100');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        /**
+         * ============================================================================
+         * 2. CƠ SỞ DỮ LIỆU ĐẦY ĐỦ 118 NGUYÊN TỐ HÓA HỌC (CHUẨN GDPT 2018 & IUPAC)
+         * ============================================================================
+         * Cấu trúc mỗi phần tử:
+         * [Z, Kí hiệu, Tên IUPAC/Tiếng Việt chuẩn GDPT 2018, Nguyên tử khối, Chu kì, Nhóm, Phân loại, Cột Grid (1-18), Hàng Grid (1-9)]
+         */
+        const RAW_ELEMENTS = [
+            [1, "H", "Hydrogen", "1,008", 1, "IA", "nonmetal", 1, 1],
+            [2, "He", "Helium", "4,003", 1, "VIIIA", "noble", 18, 1],
+            [3, "Li", "Lithium", "6,94", 2, "IA", "alkali", 1, 2],
+            [4, "Be", "Beryllium", "9,012", 2, "IIA", "alkaline", 2, 2],
+            [5, "B", "Boron", "10,81", 2, "IIIA", "metalloid", 13, 2],
+            [6, "C", "Carbon", "12,011", 2, "IVA", "nonmetal", 14, 2],
+            [7, "N", "Nitrogen", "14,007", 2, "VA", "nonmetal", 15, 2],
+            [8, "O", "Oxygen", "15,999", 2, "VIA", "nonmetal", 16, 2],
+            [9, "F", "Fluorine", "18,998", 2, "VIIA", "halogen", 17, 2],
+            [10, "Ne", "Neon", "20,180", 2, "VIIIA", "noble", 18, 2],
+            [11, "Na", "Sodium", "22,990", 3, "IA", "alkali", 1, 3],
+            [12, "Mg", "Magnesium", "24,305", 3, "IIA", "alkaline", 2, 3],
+            [13, "Al", "Aluminium", "26,982", 3, "IIIA", "post-transition", 13, 3],
+            [14, "Si", "Silicon", "28,085", 3, "IVA", "metalloid", 14, 3],
+            [15, "P", "Phosphorus", "30,974", 3, "VA", "nonmetal", 15, 3],
+            [16, "S", "Sulfur", "32,06", 3, "VIA", "nonmetal", 16, 3],
+            [17, "Cl", "Chlorine", "35,45", 3, "VIIA", "halogen", 17, 3],
+            [18, "Ar", "Argon", "39,948", 3, "VIIIA", "noble", 18, 3],
+            [19, "K", "Potassium", "39,098", 4, "IA", "alkali", 1, 4],
+            [20, "Ca", "Calcium", "40,078", 4, "IIA", "alkaline", 2, 4],
+            [21, "Sc", "Scandium", "44,956", 4, "IIIB", "transition", 3, 4],
+            [22, "Ti", "Titanium", "47,867", 4, "IVB", "transition", 4, 4],
+            [23, "V", "Vanadium", "50,942", 4, "VB", "transition", 5, 4],
+            [24, "Cr", "Chromium", "51,996", 4, "VIB", "transition", 6, 4],
+            [25, "Mn", "Manganese", "54,938", 4, "VIIB", "transition", 7, 4],
+            [26, "Fe", "Iron", "55,845", 4, "VIIIB", "transition", 8, 4],
+            [27, "Co", "Cobalt", "58,933", 4, "VIIIB", "transition", 9, 4],
+            [28, "Ni", "Nickel", "58,693", 4, "VIIIB", "transition", 10, 4],
+            [29, "Cu", "Copper", "63,546", 4, "IB", "transition", 11, 4],
+            [30, "Zn", "Zinc", "65,38", 4, "IIB", "transition", 12, 4],
+            [31, "Ga", "Gallium", "69,723", 4, "IIIA", "post-transition", 13, 4],
+            [32, "Ge", "Germanium", "72,630", 4, "IVA", "metalloid", 14, 4],
+            [33, "As", "Arsenic", "74,922", 4, "VA", "metalloid", 15, 4],
+            [34, "Se", "Selenium", "78,971", 4, "VIA", "nonmetal", 16, 4],
+            [35, "Br", "Bromine", "79,904", 4, "VIIA", "halogen", 17, 4],
+            [36, "Kr", "Krypton", "83,798", 4, "VIIIA", "noble", 18, 4],
+            [37, "Rb", "Rubidium", "85,468", 5, "IA", "alkali", 1, 5],
+            [38, "Sr", "Strontium", "87,62", 5, "IIA", "alkaline", 2, 5],
+            [39, "Y", "Yttrium", "88,906", 5, "IIIB", "transition", 3, 5],
+            [40, "Zr", "Zirconium", "91,224", 5, "IVB", "transition", 4, 5],
+            [41, "Nb", "Niobium", "92,906", 5, "VB", "transition", 5, 5],
+            [42, "Mo", "Molybdenum", "95,95", 5, "VIB", "transition", 6, 5],
+            [43, "Tc", "Technetium", "[98]", 5, "VIIB", "transition", 7, 5],
+            [44, "Ru", "Ruthenium", "101,07", 5, "VIIIB", "transition", 8, 5],
+            [45, "Rh", "Rhodium", "102,91", 5, "VIIIB", "transition", 9, 5],
+            [46, "Pd", "Palladium", "106,42", 5, "VIIIB", "transition", 10, 5],
+            [47, "Ag", "Silver", "107,87", 5, "IB", "transition", 11, 5],
+            [48, "Cd", "Cadmium", "112,41", 5, "IIB", "transition", 12, 5],
+            [49, "In", "Indium", "114,82", 5, "IIIA", "post-transition", 13, 5],
+            [50, "Sn", "Tin", "118,71", 5, "IVA", "post-transition", 14, 5],
+            [51, "Sb", "Antimony", "121,76", 5, "VA", "metalloid", 15, 5],
+            [52, "Te", "Tellurium", "127,60", 5, "VIA", "metalloid", 16, 5],
+            [53, "I", "Iodine", "126,90", 5, "VIIA", "halogen", 17, 5],
+            [54, "Xe", "Xenon", "131,29", 5, "VIIIA", "noble", 18, 5],
+            [55, "Cs", "Caesium", "132,91", 6, "IA", "alkali", 1, 6],
+            [56, "Ba", "Barium", "137,33", 6, "IIA", "alkaline", 2, 6],
+            // Họ Lantan (Z = 57 -> 71) đặt ở hàng 8 (tách dưới chu kì 6)
+            [57, "La", "Lanthanum", "138,91", 6, "IIIB", "lanthanide", 3, 8],
+            [58, "Ce", "Cerium", "140,12", 6, "IIIB", "lanthanide", 4, 8],
+            [59, "Pr", "Praseodymium", "140,91", 6, "IIIB", "lanthanide", 5, 8],
+            [60, "Nd", "Neodymium", "144,24", 6, "IIIB", "lanthanide", 6, 8],
+            [61, "Pm", "Promethium", "[145]", 6, "IIIB", "lanthanide", 7, 8],
+            [62, "Sm", "Samarium", "150,36", 6, "IIIB", "lanthanide", 8, 8],
+            [63, "Eu", "Europium", "151,96", 6, "IIIB", "lanthanide", 9, 8],
+            [64, "Gd", "Gadolinium", "157,25", 6, "IIIB", "lanthanide", 10, 8],
+            [65, "Tb", "Terbium", "158,93", 6, "IIIB", "lanthanide", 11, 8],
+            [66, "Dy", "Dysprosium", "162,50", 6, "IIIB", "lanthanide", 12, 8],
+            [67, "Ho", "Holmium", "164,93", 6, "IIIB", "lanthanide", 13, 8],
+            [68, "Er", "Erbium", "167,26", 6, "IIIB", "lanthanide", 14, 8],
+            [69, "Tm", "Thulium", "168,93", 6, "IIIB", "lanthanide", 15, 8],
+            [70, "Yb", "Ytterbium", "173,05", 6, "IIIB", "lanthanide", 16, 8],
+            [71, "Lu", "Lutetium", "174,97", 6, "IIIB", "lanthanide", 17, 8],
+            [72, "Hf", "Hafnium", "178,49", 6, "IVB", "transition", 4, 6],
+            [73, "Ta", "Tantalum", "180,95", 6, "VB", "transition", 5, 6],
+            [74, "W", "Tungsten", "183,84", 6, "VIB", "transition", 6, 6],
+            [75, "Re", "Rhenium", "186,21", 6, "VIIB", "transition", 7, 6],
+            [76, "Os", "Osmium", "190,23", 6, "VIIIB", "transition", 8, 6],
+            [77, "Ir", "Iridium", "192,22", 6, "VIIIB", "transition", 9, 6],
+            [78, "Pt", "Platinum", "195,08", 6, "VIIIB", "transition", 10, 6],
+            [79, "Au", "Gold", "196,97", 6, "IB", "transition", 11, 6],
+            [80, "Hg", "Mercury", "200,59", 6, "IIB", "transition", 12, 6],
+            [81, "Tl", "Thallium", "204,38", 6, "IIIA", "post-transition", 13, 6],
+            [82, "Pb", "Lead", "207,2", 6, "IVA", "post-transition", 14, 6],
+            [83, "Bi", "Bismuth", "208,98", 6, "VA", "post-transition", 15, 6],
+            [84, "Po", "Polonium", "[209]", 6, "VIA", "post-transition", 16, 6],
+            [85, "At", "Astatine", "[210]", 6, "VIIA", "halogen", 17, 6],
+            [86, "Rn", "Radon", "[222]", 6, "VIIIA", "noble", 18, 6],
+            [87, "Fr", "Francium", "[223]", 7, "IA", "alkali", 1, 7],
+            [88, "Ra", "Radium", "[226]", 7, "IIA", "alkaline", 2, 7],
+            // Họ Actini (Z = 89 -> 103) đặt ở hàng 9 (tách dưới chu kì 7)
+            [89, "Ac", "Actinium", "[227]", 7, "IIIB", "actinide", 3, 9],
+            [90, "Th", "Thorium", "232,04", 7, "IIIB", "actinide", 4, 9],
+            [91, "Pa", "Protactinium", "231,04", 7, "IIIB", "actinide", 5, 9],
+            [92, "U", "Uranium", "238,03", 7, "IIIB", "actinide", 6, 9],
+            [93, "Np", "Neptunium", "[237]", 7, "IIIB", "actinide", 7, 9],
+            [94, "Pu", "Plutonium", "[244]", 7, "IIIB", "actinide", 8, 9],
+            [95, "Am", "Americium", "[243]", 7, "IIIB", "actinide", 9, 9],
+            [96, "Cm", "Curium", "[247]", 7, "IIIB", "actinide", 10, 9],
+            [97, "Bk", "Berkelium", "[247]", 7, "IIIB", "actinide", 11, 9],
+            [98, "Cf", "Californium", "[251]", 7, "IIIB", "actinide", 12, 9],
+            [99, "Es", "Einsteinium", "[252]", 7, "IIIB", "actinide", 13, 9],
+            [100, "Fm", "Fermium", "[257]", 7, "IIIB", "actinide", 14, 9],
+            [101, "Md", "Mendelevium", "[258]", 7, "IIIB", "actinide", 15, 9],
+            [102, "No", "Nobelium", "[259]", 7, "IIIB", "actinide", 16, 9],
+            [103, "Lr", "Lawrencium", "[266]", 7, "IIIB", "actinide", 17, 9],
+            [104, "Rf", "Rutherfordium", "[267]", 7, "IVB", "transition", 4, 7],
+            [105, "Db", "Dubnium", "[268]", 7, "VB", "transition", 5, 7],
+            [106, "Sg", "Seaborgium", "[269]", 7, "VIB", "transition", 6, 7],
+            [107, "Bh", "Bohrium", "[270]", 7, "VIIB", "transition", 7, 7],
+            [108, "Hs", "Hassium", "[277]", 7, "VIIIB", "transition", 8, 7],
+            [109, "Mt", "Meitnerium", "[278]", 7, "VIIIB", "transition", 9, 7],
+            [110, "Ds", "Darmstadtium", "[281]", 7, "VIIIB", "transition", 10, 7],
+            [111, "Rg", "Roentgenium", "[282]", 7, "IB", "transition", 11, 7],
+            [112, "Cn", "Copernicium", "[285]", 7, "IIB", "transition", 12, 7],
+            [113, "Nh", "Nihonium", "[286]", 7, "IIIA", "post-transition", 13, 7],
+            [114, "Fl", "Flerovium", "[289]", 7, "IVA", "post-transition", 14, 7],
+            [115, "Mc", "Moscovium", "[290]", 7, "VA", "post-transition", 15, 7],
+            [116, "Lv", "Livermorium", "[293]", 7, "VIA", "post-transition", 16, 7],
+            [117, "Ts", "Tennessine", "[294]", 7, "VIIA", "halogen", 17, 7],
+            [118, "Og", "Oganesson", "[294]", 7, "VIIIA", "noble", 18, 7]
+        ];
+
+        // Tên tiếng Việt thân thuộc (kèm tên IUPAC chuẩn GDPT 2018)
+        const VIETNAMESE_NOTES = {
+            1: "Hiđro", 2: "Heli", 3: "Liti", 4: "Beri", 5: "Bo", 6: "Cacbon", 7: "Nitơ", 8: "Oxi", 9: "Flo", 10: "Neon",
+            11: "Natri", 12: "Magie", 13: "Nhôm", 14: "Silic", 15: "Photpho", 16: "Lưu huỳnh", 17: "Clo", 18: "Argon",
+            19: "Kali", 20: "Canxi", 24: "Crom", 25: "Mangan", 26: "Sắt", 27: "Coban", 28: "Niken", 29: "Đồng", 30: "Kẽm",
+            35: "Brom", 36: "Kripton", 47: "Bạc", 50: "Thiếc", 53: "Iot", 54: "Xenon", 55: "Xesi", 56: "Bari",
+            74: "Vonfram", 78: "Bạch kim", 79: "Vàng", 80: "Thủy ngân", 82: "Chì", 88: "Rađi", 92: "Urani"
+        };
+
+        const CATEGORY_NAMES = {
+            "alkali": "Kim loại kiềm",
+            "alkaline": "Kim loại kiềm thổ",
+            "transition": "Kim loại chuyển tiếp",
+            "post-transition": "Kim loại yếu",
+            "metalloid": "Á kim",
+            "nonmetal": "Phi kim",
+            "halogen": "Halogen (Phi kim điển hình)",
+            "noble": "Khí hiếm",
+            "lanthanide": "Họ Lantan (Đất hiếm)",
+            "actinide": "Họ Actini (Phóng xạ)"
+        };
+
+        /**
+         * ============================================================================
+         * 3. THUẬT TOÁN TÍNH CẤU HÌNH ELECTRON CHUẨN HÓA HỌC 10 (BAO GỒM CÁC NGOẠI LỆ)
+         * ============================================================================
+         */
+        const SUBSHELL_ORDER = [
+            { n: 1, l: 's', cap: 2 },
+            { n: 2, l: 's', cap: 2 }, { n: 2, l: 'p', cap: 6 },
+            { n: 3, l: 's', cap: 2 }, { n: 3, l: 'p', cap: 6 },
+            { n: 4, l: 's', cap: 2 }, { n: 3, l: 'd', cap: 10 }, { n: 4, l: 'p', cap: 6 },
+            { n: 5, l: 's', cap: 2 }, { n: 4, l: 'd', cap: 10 }, { n: 5, l: 'p', cap: 6 },
+            { n: 6, l: 's', cap: 2 }, { n: 4, l: 'f', cap: 14 }, { n: 5, l: 'd', cap: 10 }, { n: 6, l: 'p', cap: 6 },
+            { n: 7, l: 's', cap: 2 }, { n: 5, l: 'f', cap: 14 }, { n: 6, l: 'd', cap: 10 }, { n: 7, l: 'p', cap: 6 }
+        ];
+
+        // Các nguyên tố có cấu hình bán bão hòa / bão hòa đặc biệt (Cr, Cu, Nb, Mo, Ru, Rh, Pd, Ag, La, Ce, Gd, Pt, Au...)
+        const CONFIG_EXCEPTIONS = {
+            24: { '3d': 5, '4s': 1 },
+            29: { '3d': 10, '4s': 1 },
+            41: { '4d': 4, '5s': 1 },
+            42: { '4d': 5, '5s': 1 },
+            44: { '4d': 7, '5s': 1 },
+            45: { '4d': 8, '5s': 1 },
+            46: { '4d': 10, '5s': 0 },
+            47: { '4d': 10, '5s': 1 },
+            57: { '4f': 0, '5d': 1, '6s': 2 },
+            58: { '4f': 1, '5d': 1, '6s': 2 },
+            64: { '4f': 7, '5d': 1, '6s': 2 },
+            78: { '5d': 9, '6s': 1 },
+            79: { '5d': 10, '6s': 1 },
+            89: { '5f': 0, '6d': 1, '7s': 2 },
+            90: { '5f': 0, '6d': 2, '7s': 2 },
+            91: { '5f': 2, '6d': 1, '7s': 2 },
+            92: { '5f': 3, '6d': 1, '7s': 2 },
+            93: { '5f': 4, '6d': 1, '7s': 2 },
+            96: { '5f': 7, '6d': 1, '7s': 2 }
+        };
+
+        const SUPERSCRIPTS = { '0':'⁰', '1':'¹', '2':'²', '3':'³', '4':'⁴', '5':'⁵', '6':'⁶', '7':'⁷', '8':'⁸', '9':'⁹' };
+        function toSuperscript(num) {
+            return String(num).split('').map(c => SUPERSCRIPTS[c] || c).join('');
+        }
+
+        function getElectronDetails(Z, group) {
+            let remaining = Z;
+            const map = {};
+
+            // Điền theo quy tắc Klechkowski
+            for (const sub of SUBSHELL_ORDER) {
+                if (remaining <= 0) break;
+                const fill = Math.min(remaining, sub.cap);
+                map[`${sub.n}${sub.l}`] = fill;
+                remaining -= fill;
+            }
+
+            // Áp dụng ngoại lệ thực nghiệm nếu có
+            if (CONFIG_EXCEPTIONS[Z]) {
+                const exc = CONFIG_EXCEPTIONS[Z];
+                for (const key in exc) {
+                    map[key] = exc[key];
+                }
+            }
+
+            // Sắp xếp theo thứ tự lớp n tăng dần (1s -> 2s 2p -> 3s 3p 3d -> ...) chuẩn chương trình Hóa 10
+            const lOrder = { 's': 1, 'p': 2, 'd': 3, 'f': 4 };
+            const sortedKeys = Object.keys(map)
+                .filter(k => map[k] > 0)
+                .sort((a, b) => {
+                    const na = parseInt(a[0]), nb = parseInt(b[0]);
+                    if (na !== nb) return na - nb;
+                    return lOrder[a[1]] - lOrder[b[1]];
+                });
+
+            const configString = sortedKeys.map(k => `${k}${toSuperscript(map[k])}`).join(' ');
+
+            // Tính số electron trên từng lớp K(1), L(2), M(3), N(4), O(5), P(6), Q(7)
+            const shells = [0, 0, 0, 0, 0, 0, 0];
+            for (const k of sortedKeys) {
+                const n = parseInt(k[0]);
+                shells[n - 1] += map[k];
+            }
+            const activeShells = shells.filter(count => count > 0);
+            const outerElectrons = activeShells[activeShells.length - 1];
+
+            // Tính số electron hóa trị chuẩn Hóa 10
+            let valenceElectrons = outerElectrons;
+            if (group.endsWith('B')) {
+                // Nguyên tố d hoặc f: e lớp ngoài cùng + e phân lớp d sát ngoài cùng chưa bão hòa
+                const maxN = activeShells.length;
+                const dInner = map[`${maxN - 1}d`] || 0;
+                if (dInner > 0 && dInner < 10) {
+                    valenceElectrons = outerElectrons + dInner;
+                } else if (dInner === 10) {
+                    valenceElectrons = outerElectrons; // Nhóm IB, IIB (ví dụ Cu: 1, Zn: 2)
+                }
+            }
+
+            return {
+                configString,
+                activeShells,
+                outerElectrons,
+                valenceElectrons
+            };
+        }
+
+        // Tạo mảng dữ liệu hoàn chỉnh cho 118 nguyên tố
+        const ELEMENTS = RAW_ELEMENTS.map(item => {
+            const [Z, symbol, nameIUPAC, mass, period, group, category, col, row] = item;
+            const viName = VIETNAMESE_NOTES[Z] || nameIUPAC;
+            const eDetails = getElectronDetails(Z, group);
+            return {
+                Z,
+                symbol,
+                nameIUPAC,
+                viName,
+                mass,
+                period,
+                group,
+                category,
+                categoryName: CATEGORY_NAMES[category],
+                col,
+                row,
+                ...eDetails
+            };
+        });
+
+        /**
+         * ============================================================================
+         * 4. KHỞI TẠO KHÔNG GIAN 3D VỚI THREE.JS + CSS3DRENDERER + TWEEN.JS
+         * ============================================================================
+         */
+        let camera, scene, renderer;
+        let rootGroup; // Nhóm gốc chứa toàn bộ 118 thẻ nguyên tố để xoay 360 độ mượt mà
+        const cardObjects = [];
+        const targets = { grid: [], helix: [], sphere: [] };
+        let currentMode = 'grid';
+        let autoRotate = false;
+
+        // Biến điều khiển xoay & phóng to/thu nhỏ mượt mà (Chuột + Cảm ứng)
+        let targetRotationX = 0;
+        let targetRotationY = 0;
+        let currentRotationX = 0;
+        let currentRotationY = 0;
+        let targetCameraZ = 2750;
+        let currentCameraZ = 2750;
+
+        // Biến phân biệt thao tác Kéo (Drag) và Chạm mở thẻ (Tap/Click)
+        let isDragging = false;
+        let pointerDownPos = { x: 0, y: 0 };
+        let lastPointerPos = { x: 0, y: 0 };
+        let activePointers = new Map();
+        let initialPinchDistance = null;
+        let initialPinchZ = null;
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 15000);
+            camera.position.z = currentCameraZ;
+
+            scene = new THREE.Scene();
+            rootGroup = new THREE.Group();
+            scene.add(rootGroup);
+
+            // Tạo 118 thẻ CSS3DObject phong cách Meo Meo
+            ELEMENTS.forEach((el, index) => {
+                const card = document.createElement('div');
+                card.className = `element-card cat-${el.category}`;
+                card.dataset.z = el.Z;
+
+                // Tên hiển thị thông minh (Tên IUPAC + Tên Việt nếu khác)
+                const subNameHtml = el.viName !== el.nameIUPAC 
+                    ? `<div class="text-[9px] font-bold opacity-80 truncate">${el.viName}</div>` 
+                    : `<div class="text-[8px] font-bold opacity-60 truncate">IUPAC</div>`;
+
+                card.innerHTML = `
+                    <div class="cat-ear-left"></div>
+                    <div class="cat-ear-right"></div>
+                    
+                    <!-- Hàng trên: Số hiệu Z và Nhóm / Chu kì -->
+                    <div class="flex items-center justify-between text-[11px] font-black leading-none">
+                        <span class="px-1.5 py-0.5 rounded-lg bg-white/75 shadow-xs">${el.Z}</span>
+                        <span class="text-[10px] font-extrabold opacity-85">CK${el.period} • ${el.group}</span>
+                    </div>
+
+                    <!-- Giữa: Kí hiệu hóa học & Tên nguyên tố -->
+                    <div class="text-center my-auto">
+                        <div class="text-3xl font-black tracking-tight leading-none drop-shadow-xs">${el.symbol}</div>
+                        <div class="text-[11px] font-extrabold mt-1 truncate px-0.5">${el.nameIUPAC}</div>
+                        ${subNameHtml}
+                    </div>
+
+                    <!-- Đáy: Nguyên tử khối trung bình -->
+                    <div class="text-center border-t border-black/10 pt-1">
+                        <span class="text-[10px] font-extrabold tracking-tight">${el.mass}</span>
+                    </div>
+
+                    <!-- Dấu chân mèo chìm trang trí -->
+                    <svg class="card-paw-watermark w-7 h-7" viewBox="0 0 64 64" fill="currentColor">
+                        <circle cx="20" cy="22" r="5"/><circle cx="32" cy="17" r="5"/><circle cx="44" cy="22" r="5"/>
+                        <path d="M22 38 C22 30 42 30 42 38 C44 45 38 49 32 49 C26 49 20 45 22 38 Z"/>
+                    </svg>
+                `;
+
+                // Bắt sự kiện click/tap thông minh trực tiếp trên thẻ (chỉ mở khi không phải thao tác kéo xoay)
+                card.addEventListener('pointerup', (e) => {
+                    const dx = e.clientX - pointerDownPos.x;
+                    const dy = e.clientY - pointerDownPos.y;
+                    const dist = Math.hypot(dx, dy);
+                    // Ngưỡng < 8px xác nhận đây là cú nhấp/chạm chọn thẻ chứ không phải vuốt xoay
+                    if (dist < 8 && activePointers.size <= 1) {
+                        e.stopPropagation();
+                        openElementModal(el);
+                    }
+                });
+
+                const objectCSS = new THREE.CSS3DObject(card);
+                // Vị trí khởi đầu ngẫu nhiên bay vào đẹp mắt
+                objectCSS.position.x = Math.random() * 4000 - 2000;
+                objectCSS.position.y = Math.random() * 4000 - 2000;
+                objectCSS.position.z = Math.random() * 4000 - 2000;
+
+                rootGroup.add(objectCSS);
+                cardObjects.push(objectCSS);
+            });
+
+            // Tính toán tọa độ cho 3 chế độ: Grid, Helix, Sphere
+            calculateLayouts();
+
+            renderer = new THREE.CSS3DRenderer();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            // Thiết lập hệ thống điều khiển tương tác đa chạm & chuột toàn diện
+            setupUnifiedControls(container);
+
+            // Chuyển vào chế độ Bảng lưới phẳng ngay khi tải xong
+            transformTo(targets.grid, 1400);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function calculateLayouts() {
+            const vector = new THREE.Vector3();
+
+            // 1. BẢNG LƯỚI PHẲNG (GRID): 18 cột, 7 chu kì + 2 hàng Lantan/Actini tách bên dưới
+            ELEMENTS.forEach((el) => {
+                const obj = new THREE.Object3D();
+                const spacingX = 156;
+                const spacingY = 188;
+                // Căn giữa 18 cột (từ 1 đến 18 -> trung tâm tại 9.5)
+                obj.position.x = (el.col - 9.5) * spacingX;
+                // Căn giữa 9 hàng (hàng 8, 9 lùi thêm một chút để tách biệt họ Lantan & Actini)
+                const extraGap = el.row >= 8 ? 55 : 0;
+                obj.position.y = -(el.row - 4.8) * spacingY - extraGap;
+                obj.position.z = 0;
+                targets.grid.push(obj);
+            });
+
+            // 2. XOẮN ỐC HELIX (SPIRAL): Chuỗi xoắn ốc 3D trụ tròn quanh trục Y
+            ELEMENTS.forEach((el, i) => {
+                const theta = i * 0.28 + Math.PI;
+                const y = -(i * 15) + 880;
+                const radius = 860;
+
+                const obj = new THREE.Object3D();
+                obj.position.setFromCylindricalCoords(radius, theta, y);
+
+                vector.x = obj.position.x * 2;
+                vector.y = obj.position.y;
+                vector.z = obj.position.z * 2;
+                obj.lookAt(vector);
+
+                targets.helix.push(obj);
+            });
+
+            // 3. QUẢ CẦU 3D (SPHERE): Phân bố đều 118 nguyên tố trên khối cầu thiên hà
+            const total = ELEMENTS.length;
+            ELEMENTS.forEach((el, i) => {
+                const phi = Math.acos(-1 + (2 * i) / total);
+                const theta = Math.sqrt(total * Math.PI) * phi;
+                const radius = 860;
+
+                const obj = new THREE.Object3D();
+                obj.position.setFromSphericalCoords(radius, phi, theta);
+
+                vector.copy(obj.position).multiplyScalar(2);
+                obj.lookAt(vector);
+
+                targets.sphere.push(obj);
+            });
+        }
+
+        function transformTo(targetList, duration = 1200) {
+            TWEEN.removeAll();
+            for (let i = 0; i < cardObjects.length; i++) {
+                const object = cardObjects[i];
+                const target = targetList[i];
+
+                new TWEEN.Tween(object.position)
+                    .to({ x: target.position.x, y: target.position.y, z: target.position.z }, Math.random() * duration + duration * 0.6)
+                    .easing(TWEEN.Easing.Exponential.InOut)
+                    .start();
+
+                new TWEEN.Tween(object.rotation)
+                    .to({ x: target.rotation.x, y: target.rotation.y, z: target.rotation.z }, Math.random() * duration + duration * 0.6)
+                    .easing(TWEEN.Easing.Exponential.InOut)
+                    .start();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. HỆ THỐNG ĐIỀU KHIỂN XOAY 360° & ZOOM KHÔNG BAO GIỜ BỊ KẸT
+         * ============================================================================
+         */
+        function setupUnifiedControls(container) {
+            // Bắt sự kiện Pointer trực tiếp trên vùng chứa tổng (kể cả khi con trỏ nằm đè trên thẻ CSS3D)
+            container.addEventListener('pointerdown', (e) => {
+                activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                pointerDownPos = { x: e.clientX, y: e.clientY };
+                lastPointerPos = { x: e.clientX, y: e.clientY };
+
+                if (activePointers.size === 1) {
+                    isDragging = true;
+                } else if (activePointers.size === 2) {
+                    // Bắt đầu thao tác Pinch-to-Zoom 2 ngón tay trên điện thoại/máy tính bảng
+                    isDragging = false;
+                    const pts = Array.from(activePointers.values());
+                    initialPinchDistance = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                    initialPinchZ = targetCameraZ;
+                }
+            }, { passive: false });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!activePointers.has(e.pointerId)) return;
+                activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+                if (activePointers.size === 2 && initialPinchDistance) {
+                    // Xử lý chụm / mở 2 ngón tay để thu phóng
+                    const pts = Array.from(activePointers.values());
+                    const currentDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                    const scale = initialPinchDistance / Math.max(currentDist, 10);
+                    targetCameraZ = THREE.MathUtils.clamp(initialPinchZ * scale, 700, 5200);
+                } else if (isDragging && activePointers.size === 1) {
+                    // Xử lý kéo chuột hoặc vuốt 1 ngón tay xoay 360 độ
+                    const deltaX = e.clientX - lastPointerPos.x;
+                    const deltaY = e.clientY - lastPointerPos.y;
+                    lastPointerPos = { x: e.clientX, y: e.clientY };
+
+                    targetRotationY += deltaX * 0.0055;
+                    targetRotationX += deltaY * 0.0055;
+                    // Giới hạn góc lật dọc tránh lộn ngược hoàn toàn gây khó đọc
+                    targetRotationX = THREE.MathUtils.clamp(targetRotationX, -Math.PI / 2.1, Math.PI / 2.1);
+                }
+            }, { passive: false });
+
+            const endPointer = (e) => {
+                activePointers.delete(e.pointerId);
+                if (activePointers.size < 2) {
+                    initialPinchDistance = null;
+                }
+                if (activePointers.size === 0) {
+                    isDragging = false;
+                }
+            };
+
+            window.addEventListener('pointerup', endPointer);
+            window.addEventListener('pointercancel', endPointer);
+
+            // Con lăn chuột để Phóng to / Thu nhỏ mượt mà
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSpeed = 1.6;
+                targetCameraZ += e.deltaY * zoomSpeed;
+                targetCameraZ = THREE.MathUtils.clamp(targetCameraZ, 700, 5200);
+            }, { passive: false });
+        }
+
+        // Điều khiển Zoom bằng nút bấm (+) và (-)
+        function zoomCamera(direction) {
+            playMeowSound('click');
+            const step = 380;
+            // direction = 1 là phóng to (giảm Z), direction = -1 là thu nhỏ (tăng Z)
+            targetCameraZ = THREE.MathUtils.clamp(targetCameraZ - direction * step, 700, 5200);
+        }
+
+        // Bật/Tắt Tự động xoay 360°
+        function toggleAutoRotate() {
+            autoRotate = !autoRotate;
+            playMeowSound('click');
+            const btn = document.getElementById('btn-autorotate');
+            const icon = document.getElementById('autorotate-icon');
+            if (autoRotate) {
+                btn.classList.remove('bg-amber-100', 'text-amber-700');
+                btn.classList.add('bg-amber-400', 'text-white');
+                icon.textContent = '⏸';
+                showToast('Đang tự động xoay 360° trình chiếu ▶');
+            } else {
+                btn.classList.add('bg-amber-100', 'text-amber-700');
+                btn.classList.remove('bg-amber-400', 'text-white');
+                icon.textContent = '▶';
+                showToast('Đã tạm dừng tự động xoay ⏸');
+            }
+        }
+
+        // Đặt lại góc nhìn chuẩn ban đầu
+        function resetView() {
+            playMeowSound('meow');
+            targetRotationX = 0;
+            targetRotationY = 0;
+            targetCameraZ = currentMode === 'grid' ? 2750 : 2500;
+            showToast('Đã đưa góc nhìn về vị trí chuẩn 🐾');
+        }
+
+        // Chuyển đổi giữa 3 chế độ 3D: Grid, Helix, Sphere
+        function switchLayout(mode) {
+            currentMode = mode;
+            playMeowSound('click');
+
+            // Cập nhật trạng thái nút bấm
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.remove('bg-gradient-to-r', 'from-pink-500', 'to-rose-400', 'text-white', 'shadow-md');
+                btn.classList.add('bg-pink-50', 'text-pink-600');
+            });
+            const activeBtn = document.getElementById(`btn-${mode}`);
+            activeBtn.classList.remove('bg-pink-50', 'text-pink-600');
+            activeBtn.classList.add('bg-gradient-to-r', 'from-pink-500', 'to-rose-400', 'text-white', 'shadow-md');
+
+            if (mode === 'grid') {
+                targetRotationX = 0;
+                targetRotationY = 0;
+                targetCameraZ = 2750;
+                transformTo(targets.grid, 1100);
+                showToast('Chế độ Bảng Lưới Phẳng (18 cột • 7 chu kì) 🐾');
+            } else if (mode === 'helix') {
+                targetCameraZ = 2550;
+                transformTo(targets.helix, 1200);
+                showToast('Chế độ Xoắn Ốc Helix 3D 🧬');
+            } else if (mode === 'sphere') {
+                targetCameraZ = 2450;
+                transformTo(targets.sphere, 1200);
+                showToast('Chế độ Quả Cầu Thiên Hà 3D 🔮');
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * ============================================================================
+         * 6. MODAL CHI TIẾT NGUYÊN TỐ & VẼ MÔ HÌNH QUỸ ĐẠO ELECTRON 2D CHUYỂN ĐỘNG
+         * ============================================================================
+         */
+        let bohrAnimId = null;
+        let currentModalElement = null;
+        const SHELL_NAMES = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
+
+        function openElementModal(el) {
+            currentModalElement = el;
+            playMeowSound('meow');
+
+            const modal = document.getElementById('element-modal');
+            const symbolBox = document.getElementById('modal-symbol-box');
+            symbolBox.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-3xl flex flex-col items-center justify-center border-4 border-white shadow-lg shrink-0 cat-${el.category}`;
+
+            document.getElementById('modal-z-badge').textContent = `Z = ${el.Z}`;
+            document.getElementById('modal-symbol').textContent = el.symbol;
+            document.getElementById('modal-name-vi').textContent = el.nameIUPAC;
+            document.getElementById('modal-name-en').textContent = el.viName !== el.nameIUPAC ? `Tên Việt: ${el.viName}` : `IUPAC Quốc tế`;
+            document.getElementById('modal-category-badge').textContent = `🐾 ${el.categoryName}`;
+
+            document.getElementById('modal-z').textContent = el.Z;
+            document.getElementById('modal-mass').textContent = el.mass;
+            document.getElementById('modal-period').textContent = `Chu kì ${el.period}`;
+            document.getElementById('modal-group').textContent = `Nhóm ${el.group}`;
+            document.getElementById('modal-config').textContent = el.configString;
+
+            // Hiển thị từng lớp electron K, L, M, N...
+            const shellBoxesContainer = document.getElementById('modal-shell-boxes');
+            shellBoxesContainer.innerHTML = '';
+            const summaryParts = [];
+
+            el.activeShells.forEach((count, idx) => {
+                const shellLetter = SHELL_NAMES[idx];
+                summaryParts.push(`${shellLetter}: ${count}e`);
+                const badge = document.createElement('div');
+                badge.className = 'px-2.5 py-1 rounded-xl bg-pink-50 border border-pink-200 text-xs font-extrabold text-pink-800 flex items-center gap-1';
+                badge.innerHTML = `<span class="w-5 h-5 rounded-lg bg-pink-500 text-white inline-flex items-center justify-center text-[11px]">${shellLetter}</span> <span>${count}e</span>`;
+                shellBoxesContainer.appendChild(badge);
+            });
+
+            document.getElementById('modal-shells-summary').textContent = summaryParts.join(' • ');
+            document.getElementById('modal-outer-e').textContent = `${el.outerElectrons} electron`;
+            document.getElementById('modal-valence-e').textContent = `${el.valenceElectrons} electron`;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            startBohrAnimation(el);
+        }
+
+        function closeModal() {
+            playMeowSound('click');
+            const modal = document.getElementById('element-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (bohrAnimId) {
+                cancelAnimationFrame(bohrAnimId);
+                bohrAnimId = null;
+            }
+        }
+
+        // Vẽ mô hình nguyên tử Bohr với các electron chuyển động quay quanh hạt nhân
+        function startBohrAnimation(el) {
+            if (bohrAnimId) cancelAnimationFrame(bohrAnimId);
+
+            const canvas = document.getElementById('bohr-canvas');
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const size = 240;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.scale(dpr, dpr);
+
+            const cx = size / 2;
+            const cy = size / 2;
+            const shells = el.activeShells;
+            const numShells = shells.length;
+            const maxRadius = 104;
+            const minRadius = 26;
+            const radiusStep = numShells > 1 ? (maxRadius - minRadius) / (numShells - 1) : 0;
+
+            let angleOffset = 0;
+
+            function drawFrame() {
+                ctx.clearRect(0, 0, size, size);
+
+                // Vẽ hào quang hạt nhân
+                const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 24);
+                grad.addColorStop(0, '#FF759F');
+                grad.addColorStop(0.6, '#FF477E');
+                grad.addColorStop(1, 'rgba(255, 71, 126, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Vẽ hạt nhân hình đầu mèo dễ thương ở tâm
+                ctx.fillStyle = '#FF5C8D';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Đôi tai mèo nhỏ trên hạt nhân
+                ctx.beginPath();
+                ctx.moveTo(cx - 11, cy - 6);
+                ctx.lineTo(cx - 8, cy - 17);
+                ctx.lineTo(cx - 2, cy - 11);
+                ctx.moveTo(cx + 11, cy - 6);
+                ctx.lineTo(cx + 8, cy - 17);
+                ctx.lineTo(cx + 2, cy - 11);
+                ctx.fill();
+
+                // Số proton (+Z) trong hạt nhân
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '800 10px Nunito, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`+${el.Z}`, cx, cy + 1);
+
+                // Vẽ từng quỹ đạo tròn và các electron chuyển động
+                shells.forEach((eCount, sIdx) => {
+                    const r = numShells === 1 ? 56 : minRadius + sIdx * radiusStep;
+
+                    // Vòng quỹ đạo nét đứt mềm mại
+                    ctx.strokeStyle = 'rgba(255, 194, 214, 0.35)';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Tốc độ quay khác nhau theo từng lớp
+                    const speed = (0.018 - sIdx * 0.0018) * (sIdx % 2 === 0 ? 1 : -1);
+                    const baseAngle = angleOffset * (speed / 0.015);
+
+                    for (let e = 0; e < eCount; e++) {
+                        const theta = baseAngle + (e * Math.PI * 2) / eCount;
+                        const ex = cx + r * Math.cos(theta);
+                        const ey = cy + r * Math.sin(theta);
+
+                        // Hào quang hạt electron
+                        ctx.fillStyle = 'rgba(125, 249, 255, 0.35)';
+                        ctx.beginPath();
+                        ctx.arc(ex, ey, 6, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Hạt electron sáng
+                        ctx.fillStyle = sIdx === numShells - 1 ? '#FFE66D' : '#7DF9FF';
+                        ctx.beginPath();
+                        ctx.arc(ex, ey, 3.3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+
+                angleOffset += 0.015;
+                bohrAnimId = requestAnimationFrame(drawFrame);
+            }
+
+            drawFrame();
+        }
+
+        // Tìm kiếm nhanh nguyên tố từ ô nhập liệu
+        function handleSearch(e) {
+            const query = e.target.value.trim().toLowerCase();
+            if (!query) return;
+            const found = ELEMENTS.find(el =>
+                String(el.Z) === query ||
+                el.symbol.toLowerCase() === query ||
+                el.nameIUPAC.toLowerCase().includes(query) ||
+                el.viName.toLowerCase().includes(query)
+            );
+            if (found && e.key === 'Enter') {
+                openElementModal(found);
+                e.target.blur();
+            }
+        }
+
+        // Thu gọn / Mở rộng bảng chú thích màu sắc
+        let legendExpanded = true;
+        function toggleLegend() {
+            legendExpanded = !legendExpanded;
+            const grid = document.getElementById('legend-grid');
+            const icon = document.getElementById('legend-toggle-icon');
+            if (legendExpanded) {
+                grid.classList.remove('hidden');
+                icon.textContent = 'Thu gọn ▼';
+            } else {
+                grid.classList.add('hidden');
+                icon.textContent = 'Mở rộng ▲';
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. VÒNG LẶP RENDER 3D MƯỢT MÀ (60FPS)
+         * ============================================================================
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            TWEEN.update();
+
+            // Tự động xoay nhẹ nhàng nếu bật chế độ trình chiếu
+            if (autoRotate && !isDragging && activePointers.size === 0) {
+                targetRotationY += 0.0045;
+            }
+
+            // Nội suy mượt (Damping) cho chuyển động xoay và thu phóng
+            currentRotationX += (targetRotationX - currentRotationX) * 0.1;
+            currentRotationY += (targetRotationY - currentRotationY) * 0.1;
+            currentCameraZ += (targetCameraZ - currentCameraZ) * 0.12;
+
+            rootGroup.rotation.x = currentRotationX;
+            rootGroup.rotation.y = currentRotationY;
+            camera.position.z = currentCameraZ;
+
+            renderer.render(scene, camera);
+        }
+
+        // Khởi chạy toàn bộ ứng dụng khi trang tải hoàn tất
+        window.onload = function () {
+            init3D();
+            animate();
+        };
+    </script>
+</body>
+</html>
